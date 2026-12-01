@@ -16,6 +16,7 @@ export const connectRedis = async () => {
         console.log("[Redis]: Connected successfully");
     } catch (error) {
         console.error(`[Redis Error]: connection failed - ${error.message}`);
+        console.log(error);
         process.exit(1);
     }
 }

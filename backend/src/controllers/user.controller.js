@@ -147,7 +147,7 @@ export const loginUser = tryCatch(async(req, res) => {
     const user = await User.findOne({ email });
     if(!user) {
         return res.status(400).json({
-            message: "Invalid Credentials"
+            message: "Register first"
         })
     }
     

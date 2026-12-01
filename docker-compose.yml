@@ -1,0 +1,58 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: auth-mongodb
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - auth-network
+
+  my-redis:
+    image: redis:7-alpine
+    container_name: auth-redis
+    volumes:
+      - redis_data:/data
+    networks:
+      - auth-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: auth-backend
+    ports:
+      - "5000:5000"
+    env_file:
+      - ./backend/.env.docker
+    environment:
+      - NODE_ENV=development
+      - MONGO_URI=mongodb://mongodb:27017/authentication
+      - REDIS_URL=redis://my-redis:6379
+      - FRONTEND_URL=http://localhost:5173
+    depends_on:
+      - mongodb
+      - my-redis
+    networks:
+      - auth-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: auth-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - auth-network
+
+volumes:
+  mongo_data:
+  redis_data:
+
+networks:
+  auth-network:
+    driver: bridge
+

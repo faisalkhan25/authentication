@@ -1,19 +1,37 @@
 import { useState } from "react";
 import AuthCard from "../components/AuthCard";
 import FormInput from "../components/FormInput";
+import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
+import { api } from "../config/axios-config";
 
 const Register = () => {
-
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [registering, setRegistering] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log(name)
-    console.log(email)
-    console.log(password)
+    try {
+      setRegistering(true);
+
+      const {data} = await  api.post("/api/v1/register", {name, email, password});
+      toast.success(data.message);
+      setRegistering(false);
+    } catch (error) {
+      console.log(error.message);
+      const backendMessage = error.response?.data?.message || error.message;
+      const errorMessage =
+        typeof backendMessage === "object" && backendMessage !== null
+          ? Object.values(backendMessage).flat()[0]
+          : backendMessage || error.message;
+
+      toast.error(errorMessage);
+      setRegistering(false);
+    }
+
   }
   return (
     <AuthCard
@@ -58,10 +76,11 @@ const Register = () => {
         />
 
         <button
+          disabled={registering}
           type="submit"
           className="mt-2 w-full cursor-pointer rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-indigo-500/30 transition-all duration-200 hover:bg-indigo-500 hover:shadow-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-950"
         >
-          Register
+          {registering ? "Registering..." : "Register"}
         </button>
       </form>
     </AuthCard>

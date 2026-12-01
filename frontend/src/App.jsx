@@ -7,6 +7,7 @@ import Register from "./pages/Register";
 import VerifyOtp from "./pages/VerifyOtp";
 import Profile from "./pages/Profile";
 import Dashboard from "./pages/Dashboard";
+import Verify from "./pages/Verify";
 
 
 
@@ -22,6 +23,7 @@ const App = () => {
         <Route path="/verifyotp" element={<VerifyOtp />} />
         <Route path="/profile" element={ <Profile />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/verify/:token" element={<Verify/>} />
       </Routes>
     </BrowserRouter>
   );
