@@ -138,71 +138,9 @@ The entire stack runs inside **4 isolated containers** connected via a private D
 | `mongodb` | `auth-mongodb` | `mongo:7` | Internal (`27017`) | Stores verified user accounts persistently in `mongo_data` |
 | `my-redis` | `auth-redis` | `redis:7-alpine` | Internal (`6379`) | Stores OTPs, email tokens, refresh tokens, rate limits & user cache in `redis_data` |
 
-> **Why aren't MongoDB and Redis ports exposed to your host machine?**  
-> For better security! Only `auth-backend` needs to talk to them, so they communicate privately over `auth-network` using service hostnames (`mongodb://mongodb:27017/authentication` and `redis://my-redis:6379`).
 
 ---
 
-## 📂 Project Structure
-
-```text
-authentication/
-├── docker-compose.yml                # Orchestrates frontend, backend, MongoDB & Redis containers
-├── backend/
-│   ├── Dockerfile                    # Production-ready Node 22 Alpine image (non-root user)
-│   ├── .dockerignore                 # Excludes node_modules, logs, and local env files
-│   ├── .env.docker                   # Environment variables used by Docker Compose
-│   ├── src/
-│   │   ├── config/
-│   │   │   ├── db.config.js          # MongoDB connection setup
-│   │   │   ├── env.config.js         # Environment variable validation & export
-│   │   │   ├── html.js               # HTML email templates for OTP & Verification
-│   │   │   ├── redis.config.js       # Redis client initialization
-│   │   │   └── sendMail.config.js    # Resend email sender utility
-│   │   ├── controllers/
-│   │   │   └── user.controller.js    # Business logic for auth, OTP, profile, admin
-│   │   ├── middlewares/
-│   │   │   ├── adminCheckMiddleware.js # Restricts routes to role === "admin"
-│   │   │   ├── csrfMiddleware.js     # Verifies x-csrf-token header matches cookie
-│   │   │   ├── isAuth.js             # Verifies Access Token & caches user in Redis
-│   │   │   └── tryCatch.js           # Async error wrapper for controllers
-│   │   ├── routes/
-│   │   │   └── user.routes.js        # All /api/v1 authentication endpoints
-│   │   ├── schema/
-│   │   │   └── user.schema.js        # Mongoose User model (name, email, password, role)
-│   │   ├── utils/
-│   │   │   └── generateTokens.js     # JWT & CSRF creation, verification, and revocation
-│   │   ├── validations/
-│   │   │   └── user.validation.js    # Zod schemas for Register & Login
-│   │   ├── app.js                    # Express app, CORS, JSON, & cookie-parser setup
-│   │   └── server.js                 # Entry point: connects DB + Redis and starts server
-│   └── package.json
-│
-└── frontend/
-    ├── Dockerfile                    # Node 22 Alpine image running Vite dev server
-    ├── .dockerignore                 # Excludes node_modules and build artifacts
-    ├── src/
-    │   ├── components/               # Reusable UI (Navbar, HeroSection, AuthCard, FormInput, etc.)
-    │   ├── config/
-    │   │   ├── apiInterceptor.js     # Axios request/response interceptors (CSRF & Auto-Refresh)
-    │   │   ├── axios-config.js       # Base Axios instance with credentials enabled
-    │   │   └── token-setting.js      # In-memory CSRF token getter/setter
-    │   ├── context/
-    │   │   └── AppContext.jsx        # Global auth state (user, isAuth, isLoading, fetchUser)
-    │   ├── pages/
-    │   │   ├── Home.jsx              # Landing page
-    │   │   ├── Login.jsx             # Step 1 of login (Email + Password)
-    │   │   ├── Register.jsx          # Registration form UI
-    │   │   ├── Verify.jsx            # Email verification page (/verify/:token)
-    │   │   ├── VerifyOtp.jsx         # Step 2 of login (6-digit OTP input)
-    │   │   ├── Profile.jsx           # Protected user profile & CSRF-protected logout
-    │   │   └── Dashboard.jsx         # Admin-only Dashboard with live /api/v1/admin check
-    │   ├── App.jsx                   # React Router routes & ToastContainer
-    │   └── main.jsx                  # React DOM root wrapped with ContextProvider
-    └── package.json
-```
-
----
 
 ## 📡 API Endpoints Reference
 
@@ -231,51 +169,19 @@ You can run the entire application in **one command with Docker** (no need to in
 ### 🐳 Option 1: Run with Docker (Recommended)
 
 #### Prerequisites
-1. **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (includes Docker Compose)
-2. **Resend API Key** (Free account at [Resend.com](https://resend.com/) for sending OTP & verification emails)
+1. **Resend API Key** (Free account at [Resend.com](https://resend.com/) for sending OTP & verification emails)
 
 #### Steps
 1. Create (or update) `backend/.env.docker` with your secrets:
-   ```env
-   PORT=5000
-   NODE_ENV=development
-
-   # Internal Docker service hostnames (already wired in docker-compose.yml)
-   MONGO_URI=mongodb://mongodb:27017/authentication
-   REDIS_URL=redis://my-redis:6379
-   FRONTEND_URL=http://localhost:5173
-
-   # JWT Secrets (replace with your own long random strings)
-   ACCESS_TOKEN_SECRET=your_super_secret_access_token_key_here
-   REFRESH_TOKEN_SECRET=your_super_secret_refresh_token_key_here
-
-   # Email Service (Resend)
-   RESEND_API_KEY=re_your_resend_api_key_here
-   APP_NAME=AuthSystem
-   ```
-
 2. From the project root directory, build and start all 4 containers:
    ```bash
    docker compose up --build
    ```
-   *(Add `-d` to run in the background: `docker compose up --build -d`)*
 
 3. Open the app in your browser:
    - **Frontend:** `http://localhost:5173`
    - **Backend API:** `http://localhost:5000`
 
-#### Useful Docker Commands
-```bash
-# View live logs from all containers (or a specific one like backend)
-docker compose logs -f
-docker compose logs -f backend
-
-# Stop containers (keeps your MongoDB & Redis data safe)
-docker compose down
-
-# Stop containers AND wipe all stored MongoDB & Redis volume data
-docker compose down -v
-```
 
 ---
 
@@ -301,26 +207,7 @@ Make sure you have the following installed or ready:
    ```
 
 3. Create a `.env` file in the `backend/` root directory:
-   ```env
-   PORT=5000
-   NODE_ENV=development
-
-   # Database & Cache
-   MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/auth_db
-   REDIS_URL=redis://localhost:6379
-
-   # Frontend URL (for CORS & email verification links)
-   FRONTEND_URL=http://localhost:5173
-
-   # JWT Secrets (use any long random strings)
-   ACCESS_TOKEN_SECRET=your_super_secret_access_token_key_here
-   REFRESH_TOKEN_SECRET=your_super_secret_refresh_token_key_here
-
-   # Email Service (Resend)
-   RESEND_API_KEY=re_your_resend_api_key_here
-   APP_NAME=AuthSystem
-   ```
-
+ 
 4. Start the backend server:
    ```bash
    # Development mode (with auto-reload)
