@@ -73,6 +73,10 @@ Instead of a basic username-and-password login, this project shows how real-worl
 
 ---
 
+## Architecture
+
+![Architecture Diagram](./docs/architecture.svg)
+
 ## 🔄 How the Flows Work (Step-by-Step)
 
 ### Flow 1: User Registration & Email Verification
