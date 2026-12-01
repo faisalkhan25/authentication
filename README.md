@@ -1,6 +1,6 @@
 # 🔐 Full-Stack Authentication & Security System
 
-A modern, production-grade **Full-Stack Authentication System** built with the **MERN Stack (MongoDB, Express.js, React, Node.js)** and **Redis**.
+A modern, production-grade **Full-Stack Authentication System** built with the **MERN Stack (MongoDB, Express.js, React, Node.js)**, **Redis**, and **Docker**.
 
 Instead of a basic username-and-password login, this project shows how real-world applications keep users safe using **Two-Factor Email OTP**, **Short-Lived Access & Long-Lived Refresh Tokens**, **CSRF Protection**, **Redis Caching & Rate Limiting**, and **Role-Based Access Control (RBAC)**.
 
@@ -61,8 +61,15 @@ Instead of a basic username-and-password login, this project shows how real-worl
 | **React 19 & Vite** | Fast, component-based UI and development bundler |
 | **Tailwind CSS v4** | Modern dark-mode styling and cyberpunk Admin HUD design |
 | **Axios (with Interceptors)** | Automatic cookie credentials, CSRF header attachment, and silent token refresh |
-| **React Router DOM v7** | Client-side routing (`/`, `/login`, `/register`, `/verifyotp`, `/profile`, `/dashboard`) |
+| **React Router DOM v7** | Client-side routing (`/`, `/login`, `/register`, `/verify/:token`, `/verifyotp`, `/profile`, `/dashboard`) |
 | **React Toastify** | Clean toast notifications for errors and success messages |
+
+### DevOps & Containerization
+| Technology | Purpose |
+| :--- | :--- |
+| **Docker (`node:22-alpine`)** | Lightweight containers for both Backend (non-root `node` user) and Frontend |
+| **Docker Compose** | One-command orchestration for Frontend, Backend, MongoDB 7, and Redis 7 |
+| **Docker Volumes & Bridge Network** | Persistent storage (`mongo_data`, `redis_data`) and private service networking (`auth-network`) |
 
 ---
 
@@ -108,11 +115,43 @@ Instead of a basic username-and-password login, this project shows how real-worl
 
 ---
 
+## 🐳 Docker Architecture
+
+The entire stack runs inside **4 isolated containers** connected via a private Docker bridge network (`auth-network`):
+
+```text
+                        ┌──────────────────────────────────────────────┐
+                        │            Docker Network: auth-network      │
+                        │                                              │
+  Browser :5173 ───────►│  [auth-frontend] (React + Vite, Node 22)     │
+                        │         │                                    │
+  API Calls :5000 ─────►│  [auth-backend]  (Express 5, Node 22)        │
+                        │      ├──► [auth-mongodb] (mongo:7)           │──► Volume: mongo_data
+                        │      └──► [auth-redis]   (redis:7-alpine)    │──► Volume: redis_data
+                        └──────────────────────────────────────────────┘
+```
+
+| Service | Container Name | Image / Base | Port | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| `frontend` | `auth-frontend` | `node:22-alpine` | `5173:5173` | Serves the React + Vite frontend (`--host 0.0.0.0`) |
+| `backend` | `auth-backend` | `node:22-alpine` | `5000:5000` | Runs the Express REST API as a non-root `node` user |
+| `mongodb` | `auth-mongodb` | `mongo:7` | Internal (`27017`) | Stores verified user accounts persistently in `mongo_data` |
+| `my-redis` | `auth-redis` | `redis:7-alpine` | Internal (`6379`) | Stores OTPs, email tokens, refresh tokens, rate limits & user cache in `redis_data` |
+
+> **Why aren't MongoDB and Redis ports exposed to your host machine?**  
+> For better security! Only `auth-backend` needs to talk to them, so they communicate privately over `auth-network` using service hostnames (`mongodb://mongodb:27017/authentication` and `redis://my-redis:6379`).
+
+---
+
 ## 📂 Project Structure
 
 ```text
 authentication/
+├── docker-compose.yml                # Orchestrates frontend, backend, MongoDB & Redis containers
 ├── backend/
+│   ├── Dockerfile                    # Production-ready Node 22 Alpine image (non-root user)
+│   ├── .dockerignore                 # Excludes node_modules, logs, and local env files
+│   ├── .env.docker                   # Environment variables used by Docker Compose
 │   ├── src/
 │   │   ├── config/
 │   │   │   ├── db.config.js          # MongoDB connection setup
@@ -140,6 +179,8 @@ authentication/
 │   └── package.json
 │
 └── frontend/
+    ├── Dockerfile                    # Node 22 Alpine image running Vite dev server
+    ├── .dockerignore                 # Excludes node_modules and build artifacts
     ├── src/
     │   ├── components/               # Reusable UI (Navbar, HeroSection, AuthCard, FormInput, etc.)
     │   ├── config/
@@ -152,7 +193,7 @@ authentication/
     │   │   ├── Home.jsx              # Landing page
     │   │   ├── Login.jsx             # Step 1 of login (Email + Password)
     │   │   ├── Register.jsx          # Registration form UI
-    │   │   ├── Verify.jsx            # Email verification page
+    │   │   ├── Verify.jsx            # Email verification page (/verify/:token)
     │   │   ├── VerifyOtp.jsx         # Step 2 of login (6-digit OTP input)
     │   │   ├── Profile.jsx           # Protected user profile & CSRF-protected logout
     │   │   └── Dashboard.jsx         # Admin-only Cyberpunk Telemetry Dashboard
@@ -181,18 +222,73 @@ All backend routes are prefixed with `/api/v1`:
 
 ---
 
-## 🚀 Getting Started (Run Locally)
+## 🚀 Getting Started
 
-### Prerequisites
-Make sure you have the following installed or ready:
-1. **Node.js** (v18+ recommended)
-2. **MongoDB** (Local instance or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster)
-3. **Redis** (Local Redis server or a free [Upstash](https://upstash.com/) / Redis Cloud URL)
-4. **Resend API Key** (Free account at [Resend.com](https://resend.com/) for sending OTP & verification emails)
+You can run the entire application in **one command with Docker** (no need to install Node.js, MongoDB, or Redis locally), or run it manually on your machine.
 
 ---
 
-### 1️⃣ Backend Setup
+### 🐳 Option 1: Run with Docker (Recommended)
+
+#### Prerequisites
+1. **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (includes Docker Compose)
+2. **Resend API Key** (Free account at [Resend.com](https://resend.com/) for sending OTP & verification emails)
+
+#### Steps
+1. Create (or update) `backend/.env.docker` with your secrets:
+   ```env
+   PORT=5000
+   NODE_ENV=development
+
+   # Internal Docker service hostnames (already wired in docker-compose.yml)
+   MONGO_URI=mongodb://mongodb:27017/authentication
+   REDIS_URL=redis://my-redis:6379
+   FRONTEND_URL=http://localhost:5173
+
+   # JWT Secrets (replace with your own long random strings)
+   ACCESS_TOKEN_SECRET=your_super_secret_access_token_key_here
+   REFRESH_TOKEN_SECRET=your_super_secret_refresh_token_key_here
+
+   # Email Service (Resend)
+   RESEND_API_KEY=re_your_resend_api_key_here
+   APP_NAME=AuthSystem
+   ```
+
+2. From the project root directory, build and start all 4 containers:
+   ```bash
+   docker compose up --build
+   ```
+   *(Add `-d` to run in the background: `docker compose up --build -d`)*
+
+3. Open the app in your browser:
+   - **Frontend:** `http://localhost:5173`
+   - **Backend API:** `http://localhost:5000`
+
+#### Useful Docker Commands
+```bash
+# View live logs from all containers (or a specific one like backend)
+docker compose logs -f
+docker compose logs -f backend
+
+# Stop containers (keeps your MongoDB & Redis data safe)
+docker compose down
+
+# Stop containers AND wipe all stored MongoDB & Redis volume data
+docker compose down -v
+```
+
+---
+
+### 💻 Option 2: Run Locally (Without Docker)
+
+#### Prerequisites
+Make sure you have the following installed or ready:
+1. **Node.js** (v18+ / v22 recommended)
+2. **MongoDB** (Local instance or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster)
+3. **Redis** (Local Redis server or a free [Upstash](https://upstash.com/) / Redis Cloud URL)
+4. **Resend API Key** (Free account at [Resend.com](https://resend.com/))
+
+#### 1️⃣ Backend Setup
 
 1. Open a terminal and navigate to the `backend` folder:
    ```bash
@@ -204,7 +300,7 @@ Make sure you have the following installed or ready:
    npm install
    ```
 
-3. Create a `.env` file in the `backend/` root directory and add the following variables:
+3. Create a `.env` file in the `backend/` root directory:
    ```env
    PORT=5000
    NODE_ENV=development
@@ -235,9 +331,7 @@ Make sure you have the following installed or ready:
    ```
    The backend will start on **`http://localhost:5000`**.
 
----
-
-### 2️⃣ Frontend Setup
+#### 2️⃣ Frontend Setup
 
 1. Open a new terminal and navigate to the `frontend` folder:
    ```bash
@@ -260,9 +354,14 @@ Make sure you have the following installed or ready:
 ## 🧪 How to Test the Admin Dashboard
 
 By default, newly registered users are assigned `role: "user"`. To explore the **Admin Dashboard (`/dashboard`)**:
-1. Register and verify an account, or inspect an existing user in your MongoDB `users` collection.
-2. Change the user's `role` field in MongoDB from `"user"` to `"admin"`.
-3. Log out and log back in (or wait for the 15-minute Redis user cache to refresh).
+1. Register and verify an account.
+2. Promote the user to `"admin"` in MongoDB:
+   - **If running with Docker:**
+     ```bash
+     docker exec -it auth-mongodb mongosh authentication --eval 'db.users.updateOne({ email: "you@example.com" }, { $set: { role: "admin" } })'
+     ```
+   - **If running locally / Atlas:** Update the user's `role` field from `"user"` to `"admin"` in your `users` collection.
+3. Log out and log back in (this clears the 15-minute Redis user cache so your new role takes effect immediately).
 4. Visit `http://localhost:5173/dashboard` and click **"Probe /api/v1/admin"** to test live admin authorization!
 
 ---
