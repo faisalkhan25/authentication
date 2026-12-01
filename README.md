@@ -75,7 +75,7 @@ Instead of a basic username-and-password login, this project shows how real-worl
 
 ## Architecture
 
-![Architecture Diagram](./docs/architecture.svg)
+![Architecture Diagram](./docs/authentication.svg)
 
 ## 🔄 How the Flows Work (Step-by-Step)
 
