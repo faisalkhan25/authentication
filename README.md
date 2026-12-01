@@ -38,7 +38,7 @@ Instead of a basic username-and-password login, this project shows how real-worl
 
 ### 7. 👑 Role-Based Access Control (Admin vs. User)
 - Every user has a `role` (`"user"` by default, or `"admin"`).
-- Includes an `adminCheck` middleware and a futuristic **Nexus // Overlord Admin Dashboard** (`/dashboard`) where admins can probe the protected `/api/v1/admin` endpoint in real time.
+- Includes an `adminCheck` middleware and a dedicated **Admin Dashboard** (`/dashboard`) accessible only to admins, with a button to verify the protected `/api/v1/admin` endpoint.
 
 ---
 
@@ -59,7 +59,7 @@ Instead of a basic username-and-password login, this project shows how real-worl
 | Technology | Purpose |
 | :--- | :--- |
 | **React 19 & Vite** | Fast, component-based UI and development bundler |
-| **Tailwind CSS v4** | Modern dark-mode styling and cyberpunk Admin HUD design |
+| **Tailwind CSS v4** | Clean, modern dark-mode styling across all pages |
 | **Axios (with Interceptors)** | Automatic cookie credentials, CSRF header attachment, and silent token refresh |
 | **React Router DOM v7** | Client-side routing (`/`, `/login`, `/register`, `/verify/:token`, `/verifyotp`, `/profile`, `/dashboard`) |
 | **React Toastify** | Clean toast notifications for errors and success messages |
@@ -196,7 +196,7 @@ authentication/
     │   │   ├── Verify.jsx            # Email verification page (/verify/:token)
     │   │   ├── VerifyOtp.jsx         # Step 2 of login (6-digit OTP input)
     │   │   ├── Profile.jsx           # Protected user profile & CSRF-protected logout
-    │   │   └── Dashboard.jsx         # Admin-only Cyberpunk Telemetry Dashboard
+    │   │   └── Dashboard.jsx         # Admin-only Dashboard with live /api/v1/admin check
     │   ├── App.jsx                   # React Router routes & ToastContainer
     │   └── main.jsx                  # React DOM root wrapped with ContextProvider
     └── package.json
@@ -356,13 +356,8 @@ Make sure you have the following installed or ready:
 By default, newly registered users are assigned `role: "user"`. To explore the **Admin Dashboard (`/dashboard`)**:
 1. Register and verify an account.
 2. Promote the user to `"admin"` in MongoDB:
-   - **If running with Docker:**
-     ```bash
-     docker exec -it auth-mongodb mongosh authentication --eval 'db.users.updateOne({ email: "you@example.com" }, { $set: { role: "admin" } })'
-     ```
-   - **If running locally / Atlas:** Update the user's `role` field from `"user"` to `"admin"` in your `users` collection.
 3. Log out and log back in (this clears the 15-minute Redis user cache so your new role takes effect immediately).
-4. Visit `http://localhost:5173/dashboard` and click **"Probe /api/v1/admin"** to test live admin authorization!
+4. Visit `http://localhost:5173/dashboard` and click **"Verify Admin API"** to test live admin authorization!
 
 ---
 

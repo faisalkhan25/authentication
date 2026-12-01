@@ -14,12 +14,12 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setRegistering(true);
     try {
-      setRegistering(true);
 
       const {data} = await  api.post("/api/v1/register", {name, email, password});
       toast.success(data.message);
-      setRegistering(false);
+      
     } catch (error) {
       console.log(error.message);
       const backendMessage = error.response?.data?.message || error.message;
@@ -29,6 +29,8 @@ const Register = () => {
           : backendMessage || error.message;
 
       toast.error(errorMessage);
+      
+    } finally{
       setRegistering(false);
     }
 
